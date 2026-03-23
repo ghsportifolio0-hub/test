@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SolarLeads CRM — Gestão de Energia Solar</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --solar: #F5A623;
+    --solar-deep: #E8870A;
+    --solar-glow: rgba(245,166,35,0.15);
+    --bg: #0D0F14;
+    --bg2: #13161E;
+    --bg3: #1A1E2A;
+    --card: #1E2230;
+    --border: rgba(255,255,255,0.07);
+    --text: #E8EAF0;
+    --muted: #6B7280;
+    --green: #22C55E;
+    --red: #EF4444;
+    --blue: #3B82F6;
+    --yellow: #EAB308;
+    --radius: 12px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NOISE TEXTURE */
+  body::before {
+    content:'';
+    position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    opacity: 0.4;
+  }
+
+  /* HEADER */
+  header {
+    position:sticky; top:0; z-index:100;
+    background: rgba(13,15,20,0.92);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex; align-items:center; justify-content:space-between;
+    height: 64px;
+  }
+
+  .logo {
+    display:flex; align-items:center; gap:10px;
+    font-family:'Bebas Neue', sans-serif;
+    font-size:1.6rem; letter-spacing:2px;
+    color: var(--solar);
+  }
+  .logo-icon {
+    width:32px; height:32px;
+    background: var(--solar);
+    clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+    animation: pulse-sun 3s ease-in-out infinite;
+  }
+  @keyframes pulse-sun {
+    0%,100%{ filter:drop-shadow(0 0 6px var(--solar)); }
+    50%{ filter:drop-shadow(0 0 16px var(--solar)); }
+  }
+
+  .header-stats {
+    display:flex; gap:1.5rem;
+  }
+  .stat-chip {
+    display:flex; align-items:center; gap:6px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.78rem;
+    color: var(--muted);
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 4px 12px; border-radius:20px;
+  }
+  .stat-chip span { color: var(--solar); font-weight:600; }
+
+  .btn-novo {
+    background: var(--solar);
+    color: #000;
+    border: none;
+    padding: 8px 18px;
+    border-radius: 8px;
+    font-family:'DM Sans', sans-serif;
+    font-weight:600; font-size:0.85rem;
+    cursor:pointer;
+    transition: all .2s;
+    display:flex; align-items:center; gap:6px;
+  }
+  .btn-novo:hover { background: var(--solar-deep); transform:translateY(-1px); }
+
+  /* TABS */
+  .tabs-container {
+    padding: 1.5rem 2rem 0;
+    display:flex; gap:4px;
+    border-bottom: 1px solid var(--border);
+    position:relative; z-index:1;
+  }
+
+  .tab {
+    padding: 10px 22px;
+    border-radius: 10px 10px 0 0;
+    border: 1px solid transparent;
+    border-bottom: none;
+    cursor: pointer;
+    font-size:0.85rem; font-weight:500;
+    transition: all .2s;
+    display:flex; align-items:center; gap:8px;
+    position:relative;
+    background: transparent; color: var(--muted);
+  }
+  .tab:hover { background: var(--bg3); color: var(--text); }
+  .tab.active {
+    background: var(--bg2);
+    color: var(--text);
+    border-color: var(--border);
+    border-bottom-color: var(--bg2);
+  }
+  .tab-dot {
+    width:8px; height:8px; border-radius:50%;
+  }
+  .tab[data-status="pendente"] .tab-dot { background: var(--yellow); }
+  .tab[data-status="reuniao"] .tab-dot { background: var(--blue); }
+  .tab[data-status="concluido"] .tab-dot { background: var(--green); }
+  .tab[data-status="nao_quis"] .tab-dot { background: var(--red); }
+  .tab[data-status="todos"] .tab-dot { background: var(--solar); }
+
+  .tab-count {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 2px 8px; border-radius:10px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.72rem;
+  }
+  .tab.active .tab-count { background: var(--solar-glow); border-color: var(--solar); color: var(--solar); }
+
+  /* MAIN */
+  main { padding: 1.5rem 2rem; position:relative; z-index:1; }
+
+  /* SEARCH BAR */
+  .search-bar {
+    display:flex; gap:10px; margin-bottom:1.5rem; align-items:center;
+  }
+  .search-input-wrap {
+    flex:1; position:relative;
+  }
+  .search-input-wrap svg {
+    position:absolute; left:12px; top:50%; transform:translateY(-50%);
+    color: var(--muted); width:16px;
+  }
+  input[type="text"], input[type="tel"], input[type="email"], select, textarea {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    font-family:'DM Sans', sans-serif;
+    font-size:0.9rem;
+    width:100%;
+    transition: border-color .2s;
+    outline:none;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--solar);
+    box-shadow: 0 0 0 3px var(--solar-glow);
+  }
+  .search-input-wrap input {
+    padding-left: 38px;
+  }
+
+  select option { background: var(--bg3); }
+
+  /* LEADS GRID */
+  .leads-grid {
+    display:grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap:1rem;
+  }
+
+  .lead-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.2rem;
+    cursor:pointer;
+    transition: all .25s;
+    position:relative; overflow:hidden;
+    animation: cardIn .3s ease both;
+  }
+  @keyframes cardIn {
+    from { opacity:0; transform:translateY(12px); }
+    to { opacity:1; transform:translateY(0); }
+  }
+  .lead-card::before {
+    content:'';
+    position:absolute; top:0; left:0; right:0; height:3px;
+  }
+  .lead-card[data-status="pendente"]::before { background: var(--yellow); }
+  .lead-card[data-status="reuniao"]::before { background: var(--blue); }
+  .lead-card[data-status="concluido"]::before { background: var(--green); }
+  .lead-card[data-status="nao_quis"]::before { background: var(--red); }
+
+  .lead-card:hover {
+    border-color: var(--solar);
+    transform:translateY(-2px);
+    box-shadow: 0 8px 30px rgba(245,166,35,0.1);
+  }
+
+  .lead-header {
+    display:flex; justify-content:space-between; align-items:flex-start;
+    margin-bottom:0.8rem;
+  }
+  .lead-name {
+    font-weight:600; font-size:1rem;
+    color: var(--text);
+  }
+  .lead-state {
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.72rem;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 3px 8px; border-radius:6px;
+    color: var(--muted);
+  }
+
+  .lead-contact {
+    display:flex; flex-direction:column; gap:5px;
+    margin-bottom:0.8rem;
+  }
+  .lead-contact a {
+    color: var(--muted); font-size:0.83rem;
+    text-decoration:none; display:flex; align-items:center; gap:6px;
+    transition: color .2s;
+  }
+  .lead-contact a:hover { color: var(--solar); }
+
+  .lead-footer {
+    display:flex; justify-content:space-between; align-items:center;
+    padding-top:0.8rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .status-badge {
+    font-size:0.75rem; font-weight:600;
+    padding: 3px 10px; border-radius:20px;
+    text-transform:uppercase; letter-spacing:0.5px;
+  }
+  .status-pendente { background:rgba(234,179,8,0.15); color: var(--yellow); border:1px solid rgba(234,179,8,0.3); }
+  .status-reuniao { background:rgba(59,130,246,0.15); color: var(--blue); border:1px solid rgba(59,130,246,0.3); }
+  .status-concluido { background:rgba(34,197,94,0.15); color: var(--green); border:1px solid rgba(34,197,94,0.3); }
+  .status-nao_quis { background:rgba(239,68,68,0.15); color: var(--red); border:1px solid rgba(239,68,68,0.3); }
+
+  .lead-date {
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.72rem; color: var(--muted);
+  }
+
+  /* MODAL */
+  .modal-overlay {
+    display:none; position:fixed; inset:0; z-index:1000;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(6px);
+    align-items:center; justify-content:center;
+    padding:1rem;
+  }
+  .modal-overlay.open { display:flex; }
+
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    width:100%; max-width:600px;
+    max-height:90vh; overflow-y:auto;
+    animation: modalIn .25s ease;
+    position:relative;
+  }
+  @keyframes modalIn {
+    from { opacity:0; transform:scale(0.95) translateY(10px); }
+    to { opacity:1; transform:scale(1) translateY(0); }
+  }
+  .modal-header {
+    padding: 1.5rem 1.5rem 1rem;
+    border-bottom: 1px solid var(--border);
+    display:flex; justify-content:space-between; align-items:center;
+    position:sticky; top:0; background: var(--bg2); z-index:2;
+  }
+  .modal-title {
+    font-family:'Bebas Neue', sans-serif;
+    font-size:1.4rem; letter-spacing:1.5px;
+    color: var(--solar);
+  }
+  .modal-close {
+    background:none; border:none; color:var(--muted);
+    cursor:pointer; font-size:1.4rem; line-height:1;
+    transition:color .2s;
+  }
+  .modal-close:hover { color: var(--text); }
+  .modal-body { padding: 1.5rem; }
+
+  .form-grid {
+    display:grid; grid-template-columns:1fr 1fr; gap:1rem;
+  }
+  .form-group { display:flex; flex-direction:column; gap:6px; }
+  .form-group.full { grid-column:1/-1; }
+  .form-label {
+    font-size:0.8rem; font-weight:500; color:var(--muted);
+    text-transform:uppercase; letter-spacing:0.5px;
+  }
+  .form-actions {
+    display:flex; gap:10px; margin-top:1.5rem; justify-content:flex-end;
+  }
+
+  .btn {
+    padding:10px 20px; border-radius:8px;
+    font-family:'DM Sans', sans-serif;
+    font-weight:600; font-size:0.875rem;
+    cursor:pointer; border:none;
+    transition: all .2s;
+  }
+  .btn-primary { background: var(--solar); color:#000; }
+  .btn-primary:hover { background: var(--solar-deep); transform:translateY(-1px); }
+  .btn-secondary { background: var(--bg3); color:var(--text); border:1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--solar); }
+  .btn-danger { background:rgba(239,68,68,0.15); color:var(--red); border:1px solid rgba(239,68,68,0.3); }
+  .btn-danger:hover { background:rgba(239,68,68,0.25); }
+
+  /* ABORDAGEM MODAL */
+  .abordagem-panel {
+    background: var(--bg3);
+    border: 1px solid rgba(245,166,35,0.3);
+    border-radius: var(--radius);
+    padding: 1.2rem;
+    margin-bottom: 1rem;
+  }
+  .abordagem-title {
+    font-family:'Bebas Neue', sans-serif;
+    font-size:1.1rem; letter-spacing:1px; color:var(--solar);
+    margin-bottom:0.8rem;
+    display:flex; align-items:center; gap:8px;
+  }
+  .abordagem-step {
+    margin-bottom:0.8rem;
+    padding-left:1rem;
+    border-left:2px solid var(--solar-deep);
+  }
+  .abordagem-step strong {
+    font-size:0.78rem; color:var(--solar);
+    text-transform:uppercase; letter-spacing:0.5px;
+    display:block; margin-bottom:3px;
+  }
+  .abordagem-step p {
+    font-size:0.87rem; color:var(--text); line-height:1.5;
+    font-style:italic;
+  }
+
+  /* STATUS QUICK CHANGE */
+  .status-select-group {
+    display:flex; gap:8px; flex-wrap:wrap; margin-top:0.5rem;
+  }
+  .status-option {
+    padding: 6px 14px; border-radius:20px;
+    font-size:0.8rem; font-weight:600;
+    cursor:pointer; border:2px solid transparent;
+    transition: all .2s; text-transform:uppercase; letter-spacing:0.5px;
+  }
+  .status-option:hover, .status-option.selected { transform:scale(1.05); }
+  .status-option[data-val="pendente"] { background:rgba(234,179,8,0.1); color:var(--yellow); border-color:rgba(234,179,8,0.3); }
+  .status-option[data-val="pendente"].selected { background:rgba(234,179,8,0.25); border-color:var(--yellow); }
+  .status-option[data-val="reuniao"] { background:rgba(59,130,246,0.1); color:var(--blue); border-color:rgba(59,130,246,0.3); }
+  .status-option[data-val="reuniao"].selected { background:rgba(59,130,246,0.25); border-color:var(--blue); }
+  .status-option[data-val="concluido"] { background:rgba(34,197,94,0.1); color:var(--green); border-color:rgba(34,197,94,0.3); }
+  .status-option[data-val="concluido"].selected { background:rgba(34,197,94,0.25); border-color:var(--green); }
+  .status-option[data-val="nao_quis"] { background:rgba(239,68,68,0.1); color:var(--red); border-color:rgba(239,68,68,0.3); }
+  .status-option[data-val="nao_quis"].selected { background:rgba(239,68,68,0.25); border-color:var(--red); }
+
+  /* TOAST */
+  .toast {
+    position:fixed; bottom:2rem; right:2rem; z-index:9999;
+    background: var(--card); border:1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 20px;
+    display:flex; align-items:center; gap:10px;
+    font-size:0.88rem; font-weight:500;
+    transform:translateY(100px); opacity:0;
+    transition: all .3s cubic-bezier(.34,1.56,.64,1);
+    min-width:280px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+  }
+  .toast.show { transform:translateY(0); opacity:1; }
+  .toast.success { border-left:4px solid var(--green); }
+  .toast.error { border-left:4px solid var(--red); }
+  .toast.info { border-left:4px solid var(--solar); }
+
+  /* CONFIG PANEL */
+  .config-banner {
+    background: linear-gradient(135deg, rgba(245,166,35,0.08), rgba(245,166,35,0.03));
+    border: 1px solid rgba(245,166,35,0.2);
+    border-radius: var(--radius);
+    padding: 1rem 1.5rem;
+    margin-bottom:1.5rem;
+    display:flex; align-items:center; justify-content:space-between; gap:1rem;
+    flex-wrap:wrap;
+  }
+  .config-banner p { font-size:0.85rem; color:var(--muted); }
+  .config-banner strong { color:var(--solar); }
+  .config-input-row { display:flex; gap:8px; align-items:center; flex:1; min-width:280px; }
+  .config-input-row input { flex:1; font-size:0.83rem; }
+
+  /* EMPTY STATE */
+  .empty-state {
+    text-align:center; padding:4rem 2rem;
+    color:var(--muted);
+  }
+  .empty-state-icon {
+    font-size:3rem; margin-bottom:1rem;
+    opacity:0.5;
+  }
+  .empty-state h3 { font-size:1.1rem; color:var(--text); margin-bottom:0.5rem; }
+
+  /* DETAIL VIEW */
+  .detail-section {
+    margin-bottom:1.2rem;
+  }
+  .detail-section-title {
+    font-size:0.75rem; text-transform:uppercase; letter-spacing:1px;
+    color:var(--muted); margin-bottom:0.5rem;
+    display:flex; align-items:center; gap:6px;
+  }
+  .detail-row {
+    display:flex; justify-content:space-between;
+    padding:8px 0; border-bottom:1px solid var(--border);
+    font-size:0.88rem;
+  }
+  .detail-row:last-child { border:none; }
+  .detail-row span:first-child { color:var(--muted); }
+  .detail-row span:last-child { color:var(--text); font-weight:500; }
+
+  textarea {
+    resize:vertical; min-height:80px; line-height:1.5;
+  }
+
+  /* LOADING SPINNER */
+  .spinner {
+    width:20px; height:20px;
+    border: 2px solid var(--border);
+    border-top-color: var(--solar);
+    border-radius:50%;
+    animation: spin .8s linear infinite;
+    display:inline-block;
+  }
+  @keyframes spin { to{transform:rotate(360deg);} }
+
+  /* RESPONSIVE */
+  @media(max-width:640px){
+    header { padding:0 1rem; }
+    .header-stats { display:none; }
+    main { padding:1rem; }
+    .tabs-container { padding:1rem 1rem 0; overflow-x:auto; }
+    .form-grid { grid-template-columns:1fr; }
+    .leads-grid { grid-template-columns:1fr; }
+  }
+
+  /* SYNC INDICATOR */
+  .sync-indicator {
+    display:flex; align-items:center; gap:6px;
+    font-size:0.78rem; color:var(--muted);
+  }
+  .sync-dot {
+    width:7px; height:7px; border-radius:50%;
+    background: var(--green);
+    animation: blink 2s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+  .sync-dot.syncing { background:var(--yellow); animation:spin .8s linear infinite; border-radius:0; width:12px; height:12px; border:2px solid transparent; border-top-color:var(--yellow); }
+
+  .abordagem-fab {
+    position:fixed; bottom:2rem; left:2rem; z-index:500;
+    background: linear-gradient(135deg, var(--solar), var(--solar-deep));
+    color:#000; border:none;
+    width:52px; height:52px; border-radius:50%;
+    font-size:1.3rem; cursor:pointer;
+    box-shadow: 0 4px 20px rgba(245,166,35,0.35);
+    transition: all .2s;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .abordagem-fab:hover { transform:scale(1.1); box-shadow:0 6px 30px rgba(245,166,35,0.5); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon"></div>
+    SOLAR LEADS
+  </div>
+  <div class="header-stats" id="headerStats">
+    <div class="stat-chip">Total <span id="statTotal">0</span></div>
+    <div class="stat-chip">Pendentes <span id="statPend">0</span></div>
+    <div class="stat-chip">Reuniões <span id="statReun">0</span></div>
+    <div class="stat-chip">Concluídos <span id="statConc">0</span></div>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div class="sync-indicator">
+      <div class="sync-dot" id="syncDot"></div>
+      <span id="syncText">Google Sheets</span>
+    </div>
+    <button class="btn-novo" onclick="openModal('new')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Novo Lead
+    </button>
+  </div>
+</header>
+
+<!-- CONFIG BANNER -->
+<div style="padding:1rem 2rem 0; position:relative; z-index:1;">
+  <div class="config-banner" id="configBanner">
+    <div>
+      <p>⚡ Configure sua <strong>Google Apps Script URL</strong> para sincronizar leads com o Google Sheets</p>
+      <p style="margin-top:4px;font-size:0.78rem;">
+        <a href="#" onclick="openAbordagemModal();return false;" style="color:var(--solar);text-decoration:none;">📋 Ver guia de configuração</a>
+      </p>
+    </div>
+    <div class="config-input-row">
+      <input type="text" id="scriptUrl" placeholder="https://script.google.com/macros/s/..." value="">
+      <button class="btn btn-primary" onclick="saveConfig()" style="white-space:nowrap;">Salvar URL</button>
+    </div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs-container">
+  <div class="tab active" data-status="todos" onclick="setTab(this)">
+    <div class="tab-dot"></div>
+    Todos
+    <span class="tab-count" id="count_todos">0</span>
+  </div>
+  <div class="tab" data-status="pendente" onclick="setTab(this)">
+    <div class="tab-dot"></div>
+    Pendente
+    <span class="tab-count" id="count_pendente">0</span>
+  </div>
+  <div class="tab" data-status="reuniao" onclick="setTab(this)">
+    <div class="tab-dot"></div>
+    Reunião Marcada
+    <span class="tab-count" id="count_reuniao">0</span>
+  </div>
+  <div class="tab" data-status="concluido" onclick="setTab(this)">
+    <div class="tab-dot"></div>
+    Concluído
+    <span class="tab-count" id="count_concluido">0</span>
+  </div>
+  <div class="tab" data-status="nao_quis" onclick="setTab(this)">
+    <div class="tab-dot"></div>
+    Não Quis
+    <span class="tab-count" id="count_nao_quis">0</span>
+  </div>
+</div>
+
+<!-- MAIN -->
+<main>
+  <div class="search-bar">
+    <div class="search-input-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="searchInput" placeholder="Buscar por nome, telefone, Instagram, cidade..." oninput="renderLeads()">
+    </div>
+    <select id="filterState" onchange="renderLeads()" style="width:auto;min-width:150px;">
+      <option value="">Todos os estados</option>
+    </select>
+  </div>
+
+  <div class="leads-grid" id="leadsGrid">
+    <!-- leads rendered here -->
+  </div>
+</main>
+
+<!-- FAB ABORDAGEM -->
+<button class="abordagem-fab" onclick="openAbordagemModal()" title="Roteiro de Abordagem">📞</button>
+
+<!-- MODAL NOVO/EDITAR LEAD -->
+<div class="modal-overlay" id="leadModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">NOVO LEAD</div>
+      <button class="modal-close" onclick="closeModal('leadModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <form id="leadForm" onsubmit="saveLead(event)">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Nome Completo *</label>
+            <input type="text" id="f_nome" placeholder="João Silva" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Telefone / WhatsApp *</label>
+            <input type="tel" id="f_telefone" placeholder="(21) 99999-9999" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Instagram</label>
+            <input type="text" id="f_instagram" placeholder="@usuario">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" id="f_email" placeholder="email@exemplo.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Estado *</label>
+            <select id="f_estado" required>
+              <option value="">Selecione...</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cidade</label>
+            <input type="text" id="f_cidade" placeholder="Ex: Rio de Janeiro">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Conta de Energia (R$)</label>
+            <input type="text" id="f_conta" placeholder="Ex: 450,00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tipo de Imóvel</label>
+            <select id="f_imovel">
+              <option value="">Selecione...</option>
+              <option value="Residencial">Residencial</option>
+              <option value="Comercial">Comercial</option>
+              <option value="Rural/Fazenda">Rural/Fazenda</option>
+              <option value="Industrial">Industrial</option>
+              <option value="Condomínio">Condomínio</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Status</label>
+            <div class="status-select-group">
+              <div class="status-option selected" data-val="pendente" onclick="selectStatus(this)">⏳ Pendente</div>
+              <div class="status-option" data-val="reuniao" onclick="selectStatus(this)">📅 Reunião Marcada</div>
+              <div class="status-option" data-val="concluido" onclick="selectStatus(this)">✅ Concluído</div>
+              <div class="status-option" data-val="nao_quis" onclick="selectStatus(this)">❌ Não Quis</div>
+            </div>
+            <input type="hidden" id="f_status" value="pendente">
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Data da Reunião</label>
+            <input type="text" id="f_data_reuniao" placeholder="Ex: 25/01/2025 às 14h">
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Observações</label>
+            <textarea id="f_obs" placeholder="Anotações sobre o lead, objeções, interesse..."></textarea>
+          </div>
+        </div>
+        <input type="hidden" id="f_id" value="">
+        <div class="form-actions">
+          <button type="button" class="btn btn-danger" id="btnDelete" onclick="deleteLead()" style="display:none;">Excluir</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('leadModal')">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnSave">
+            <span id="btnSaveText">Salvar Lead</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ABORDAGEM -->
+<div class="modal-overlay" id="abordagemModal">
+  <div class="modal" style="max-width:680px;">
+    <div class="modal-header">
+      <div class="modal-title">📞 ROTEIRO DE ABORDAGEM</div>
+      <button class="modal-close" onclick="closeModal('abordagemModal')">×</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="abordagem-panel">
+        <div class="abordagem-title">☀️ Abertura — Primeiro Contato</div>
+        <div class="abordagem-step">
+          <strong>Apresentação</strong>
+          <p>"Olá, [Nome]! Tudo bem? Meu nome é [Seu Nome], sou consultor(a) de energia solar aqui em [cidade/região]. Vi que você demonstrou interesse em reduzir sua conta de energia — é isso mesmo?"</p>
+        </div>
+        <div class="abordagem-step">
+          <strong>Se não lembrar</strong>
+          <p>"Sem problema! Deixa eu te explicar em 1 minutinho: a gente ajuda famílias e empresas aqui no [estado] a economizar até 95% na conta de luz com energia solar. Vale a pena conversar?"</p>
+        </div>
+      </div>
+
+      <div class="abordagem-panel">
+        <div class="abordagem-title">🔍 Diagnóstico — Levantamento de Necessidade</div>
+        <div class="abordagem-step">
+          <strong>Conta de energia</strong>
+          <p>"Pra eu montar uma simulação certinha pra você, qual é o valor médio da sua conta de energia? Você paga acima de R$ 300 por mês?"</p>
+        </div>
+        <div class="abordagem-step">
+          <strong>Tipo de imóvel</strong>
+          <p>"E o imóvel é residencial, comercial ou rural? Tem telhado próprio ou área disponível?"</p>
+        </div>
+        <div class="abordagem-step">
+          <strong>Interesse / urgência</strong>
+          <p>"Você sabia que com um sistema solar, esse valor que você paga hoje pode virar investimento e ter retorno em menos de 4 anos?"</p>
+        </div>
+      </div>
+
+      <div class="abordagem-panel">
+        <div class="abordagem-title">💡 Proposta de Valor</div>
+        <div class="abordagem-step">
+          <strong>Economia</strong>
+          <p>"Com base no que você me disse, uma simulação mostra que você poderia economizar aproximadamente R$ [X] por mês — são R$ [X×12] por ano que ficam no seu bolso."</p>
+        </div>
+        <div class="abordagem-step">
+          <strong>Financiamento</strong>
+          <p>"O melhor: dá pra financiar sem entrada! Você paga uma parcela menor do que paga hoje de conta de luz, e o sistema é seu. Quer que eu monte uma proposta personalizada?"</p>
+        </div>
+      </div>
+
+      <div class="abordagem-panel">
+        <div class="abordagem-title">🚧 Contornando Objeções</div>
+        <div class="abordagem-step">
+          <strong>"Preciso pensar..."</strong>
+          <p>"Claro! Faz sentido. Posso enviar a simulação no seu WhatsApp agora mesmo? Assim você tem os números na mão pra pensar com calma."</p>
+        </div>
+        <div class="abordagem-step">
+          <strong>"Já tenho proposta de outro"</strong>
+          <p>"Ótimo que está pesquisando! Posso enviar a minha pra comparar? Muita gente se surpreende com a diferença. Não custa nada conferir."</p>
+        </div>
+        <div class="abordagem-step">
+          <strong>"É caro demais"</strong>
+          <p>"Entendo sua preocupação. Mas pensa comigo: você já está pagando caro — só que pra distribuidora. Com o solar, esse dinheiro fica com você. Posso mostrar os números?"</p>
+        </div>
+        <div class="abordagem-step">
+          <strong>"Não confio nisso"</strong>
+          <p>"Faz bem em ter cautela! Somos uma empresa [certificada/credenciada] com X projetos instalados aqui no [estado]. Posso te enviar fotos e depoimentos de clientes da sua região."</p>
+        </div>
+      </div>
+
+      <div class="abordagem-panel">
+        <div class="abordagem-title">📅 Fechamento — Marcando Reunião</div>
+        <div class="abordagem-step">
+          <strong>Direto ao ponto</strong>
+          <p>"Que tal a gente marcar uma visita técnica gratuita? Sem compromisso, meu engenheiro vai até você, avalia o local e apresenta a proposta completa. Quando seria melhor, essa semana ou na próxima?"</p>
+        </div>
+        <div class="abordagem-step">
+          <strong>Online (se preferir)</strong>
+          <p>"Se preferir, posso fazer uma apresentação por vídeo de 20 minutinhos. Quando você tem um tempinho livre? Manhã ou tarde?"</p>
+        </div>
+      </div>
+
+      <div style="margin-top:1rem; padding:1rem; background:var(--bg3); border-radius:var(--radius); border:1px solid var(--border);">
+        <p style="font-size:0.8rem; color:var(--muted); margin-bottom:0.5rem;">📋 CONFIGURAÇÃO GOOGLE SHEETS</p>
+        <p style="font-size:0.82rem; color:var(--text); line-height:1.6;">
+          1. Acesse <strong style="color:var(--solar);">script.google.com</strong> e crie um novo projeto<br>
+          2. Cole o código do arquivo <code style="color:var(--solar); background:var(--bg); padding:2px 6px; border-radius:4px;">google-apps-script.js</code><br>
+          3. Crie uma planilha no Google Sheets e copie o ID<br>
+          4. Publique como "App da Web" → "Qualquer pessoa"<br>
+          5. Cole a URL gerada no campo de configuração acima
+        </p>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <span id="toastMsg">✓ Salvo com sucesso!</span>
+</div>
+
+<script>
+// =====================================================
+// DATA & CONFIG
+// =====================================================
+const STATES = [
+  {uf:'AC',name:'Acre'},{uf:'AL',name:'Alagoas'},{uf:'AP',name:'Amapá'},
+  {uf:'AM',name:'Amazonas'},{uf:'BA',name:'Bahia'},{uf:'CE',name:'Ceará'},
+  {uf:'DF',name:'Distrito Federal'},{uf:'ES',name:'Espírito Santo'},
+  {uf:'GO',name:'Goiás'},{uf:'MA',name:'Maranhão'},{uf:'MT',name:'Mato Grosso'},
+  {uf:'MS',name:'Mato Grosso do Sul'},{uf:'MG',name:'Minas Gerais'},
+  {uf:'PA',name:'Pará'},{uf:'PB',name:'Paraíba'},{uf:'PR',name:'Paraná'},
+  {uf:'PE',name:'Pernambuco'},{uf:'PI',name:'Piauí'},{uf:'RJ',name:'Rio de Janeiro'},
+  {uf:'RN',name:'Rio Grande do Norte'},{uf:'RS',name:'Rio Grande do Sul'},
+  {uf:'RO',name:'Rondônia'},{uf:'RR',name:'Roraima'},{uf:'SC',name:'Santa Catarina'},
+  {uf:'SP',name:'São Paulo'},{uf:'SE',name:'Sergipe'},{uf:'TO',name:'Tocantins'}
+];
+
+let leads = JSON.parse(localStorage.getItem('solarLeads') || '[]');
+let currentTab = 'todos';
+let editingId = null;
+let scriptUrl = localStorage.getItem('solarScriptUrl') || '';
+
+// =====================================================
+// INIT
+// =====================================================
+function init() {
+  // Populate state dropdowns
+  const selects = [document.getElementById('f_estado'), document.getElementById('filterState')];
+  STATES.forEach(s => {
+    selects.forEach(sel => {
+      const opt = document.createElement('option');
+      opt.value = s.uf;
+      opt.textContent = `${s.uf} — ${s.name}`;
+      sel.appendChild(opt);
+    });
+  });
+
+  // Restore script URL
+  if (scriptUrl) {
+    document.getElementById('scriptUrl').value = scriptUrl;
+    document.getElementById('configBanner').style.borderColor = 'rgba(34,197,94,0.3)';
+  }
+
+  renderLeads();
+  updateStats();
+
+  // Try to sync from sheets on load
+  if (scriptUrl) syncFromSheets();
+}
+
+// =====================================================
+// TABS
+// =====================================================
+function setTab(el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  currentTab = el.dataset.status;
+  renderLeads();
+}
+
+// =====================================================
+// RENDER LEADS
+// =====================================================
+function renderLeads() {
+  const grid = document.getElementById('leadsGrid');
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const stateFilter = document.getElementById('filterState').value;
+
+  let filtered = leads.filter(l => {
+    const matchTab = currentTab === 'todos' || l.status === currentTab;
+    const matchSearch = !search || 
+      (l.nome||'').toLowerCase().includes(search) ||
+      (l.telefone||'').includes(search) ||
+      (l.instagram||'').toLowerCase().includes(search) ||
+      (l.cidade||'').toLowerCase().includes(search) ||
+      (l.estado||'').toLowerCase().includes(search);
+    const matchState = !stateFilter || l.estado === stateFilter;
+    return matchTab && matchSearch && matchState;
+  });
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">
+      <div class="empty-state-icon">☀️</div>
+      <h3>Nenhum lead encontrado</h3>
+      <p>Adicione seu primeiro lead ou ajuste os filtros</p>
+    </div>`;
+  } else {
+    grid.innerHTML = filtered.map(lead => createLeadCard(lead)).join('');
+  }
+
+  updateStats();
+}
+
+function createLeadCard(lead) {
+  const statusLabels = {
+    pendente: '⏳ Pendente', reuniao: '📅 Reunião Marcada',
+    concluido: '✅ Concluído', nao_quis: '❌ Não Quis'
+  };
+  const instaHandle = lead.instagram ? lead.instagram.replace('@','') : '';
+  const instaUrl = instaHandle ? `https://instagram.com/${instaHandle}` : '#';
+  const waUrl = lead.telefone ? `https://wa.me/55${lead.telefone.replace(/\D/g,'')}` : '#';
+
+  return `
+    <div class="lead-card" data-status="${lead.status||'pendente'}" onclick="openModal('edit','${lead.id}')">
+      <div class="lead-header">
+        <div class="lead-name">${esc(lead.nome || '—')}</div>
+        <div class="lead-state">${lead.estado||'??'}</div>
+      </div>
+      <div class="lead-contact">
+        ${lead.telefone ? `<a href="${waUrl}" target="_blank" onclick="event.stopPropagation()">
+          📱 ${esc(lead.telefone)} <span style="color:var(--green);font-size:0.75rem;">↗ WhatsApp</span>
+        </a>` : ''}
+        ${lead.instagram ? `<a href="${instaUrl}" target="_blank" onclick="event.stopPropagation()">
+          📸 ${esc(lead.instagram)} <span style="color:var(--solar);font-size:0.75rem;">↗ Instagram</span>
+        </a>` : ''}
+        ${lead.cidade ? `<span style="color:var(--muted);font-size:0.82rem;">📍 ${esc(lead.cidade)}</span>` : ''}
+        ${lead.conta ? `<span style="color:var(--muted);font-size:0.82rem;">⚡ R$ ${esc(lead.conta)}/mês</span>` : ''}
+      </div>
+      ${lead.obs ? `<div style="font-size:0.8rem;color:var(--muted);margin-bottom:0.6rem;line-height:1.4;border-left:2px solid var(--border);padding-left:8px;">${esc(lead.obs.substring(0,80))}${lead.obs.length>80?'...':''}</div>` : ''}
+      <div class="lead-footer">
+        <div class="status-badge status-${lead.status||'pendente'}">${statusLabels[lead.status||'pendente']}</div>
+        <div class="lead-date">${lead.data_criacao||''}</div>
+      </div>
+    </div>
+  `;
+}
+
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+// =====================================================
+// STATS
+// =====================================================
+function updateStats() {
+  const counts = { pendente:0, reuniao:0, concluido:0, nao_quis:0 };
+  leads.forEach(l => { if(counts[l.status]!==undefined) counts[l.status]++; });
+
+  document.getElementById('statTotal').textContent = leads.length;
+  document.getElementById('statPend').textContent = counts.pendente;
+  document.getElementById('statReun').textContent = counts.reuniao;
+  document.getElementById('statConc').textContent = counts.concluido;
+
+  document.getElementById('count_todos').textContent = leads.length;
+  document.getElementById('count_pendente').textContent = counts.pendente;
+  document.getElementById('count_reuniao').textContent = counts.reuniao;
+  document.getElementById('count_concluido').textContent = counts.concluido;
+  document.getElementById('count_nao_quis').textContent = counts.nao_quis;
+}
+
+// =====================================================
+// MODAL
+// =====================================================
+function openModal(mode, id) {
+  editingId = null;
+  const form = document.getElementById('leadForm');
+  form.reset();
+  document.getElementById('f_id').value = '';
+  document.getElementById('f_status').value = 'pendente';
+  document.querySelectorAll('.status-option').forEach(o => o.classList.remove('selected'));
+  document.querySelector('.status-option[data-val="pendente"]').classList.add('selected');
+  document.getElementById('btnDelete').style.display = 'none';
+
+  if (mode === 'edit' && id) {
+    const lead = leads.find(l => l.id == id);
+    if (!lead) return;
+    editingId = id;
+    document.getElementById('modalTitle').textContent = 'EDITAR LEAD';
+    document.getElementById('btnSaveText').textContent = 'Atualizar';
+    document.getElementById('btnDelete').style.display = 'inline-flex';
+
+    document.getElementById('f_id').value = lead.id;
+    document.getElementById('f_nome').value = lead.nome||'';
+    document.getElementById('f_telefone').value = lead.telefone||'';
+    document.getElementById('f_instagram').value = lead.instagram||'';
+    document.getElementById('f_email').value = lead.email||'';
+    document.getElementById('f_estado').value = lead.estado||'';
+    document.getElementById('f_cidade').value = lead.cidade||'';
+    document.getElementById('f_conta').value = lead.conta||'';
+    document.getElementById('f_imovel').value = lead.imovel||'';
+    document.getElementById('f_status').value = lead.status||'pendente';
+    document.getElementById('f_data_reuniao').value = lead.data_reuniao||'';
+    document.getElementById('f_obs').value = lead.obs||'';
+
+    document.querySelectorAll('.status-option').forEach(o => o.classList.remove('selected'));
+    const sel = document.querySelector(`.status-option[data-val="${lead.status||'pendente'}"]`);
+    if(sel) sel.classList.add('selected');
+  } else {
+    document.getElementById('modalTitle').textContent = 'NOVO LEAD';
+    document.getElementById('btnSaveText').textContent = 'Salvar Lead';
+  }
+
+  document.getElementById('leadModal').classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function selectStatus(el) {
+  document.querySelectorAll('.status-option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('f_status').value = el.dataset.val;
+}
+
+// =====================================================
+// SAVE / DELETE
+// =====================================================
+function saveLead(e) {
+  e.preventDefault();
+  const now = new Date().toLocaleDateString('pt-BR');
+
+  const lead = {
+    id: editingId || Date.now().toString(),
+    nome: document.getElementById('f_nome').value.trim(),
+    telefone: document.getElementById('f_telefone').value.trim(),
+    instagram: document.getElementById('f_instagram').value.trim(),
+    email: document.getElementById('f_email').value.trim(),
+    estado: document.getElementById('f_estado').value,
+    cidade: document.getElementById('f_cidade').value.trim(),
+    conta: document.getElementById('f_conta').value.trim(),
+    imovel: document.getElementById('f_imovel').value,
+    status: document.getElementById('f_status').value || 'pendente',
+    data_reuniao: document.getElementById('f_data_reuniao').value.trim(),
+    obs: document.getElementById('f_obs').value.trim(),
+    data_criacao: editingId ? (leads.find(l=>l.id==editingId)?.data_criacao || now) : now,
+    data_atualizacao: now
+  };
+
+  if (editingId) {
+    const idx = leads.findIndex(l => l.id == editingId);
+    if(idx > -1) leads[idx] = lead;
+  } else {
+    leads.unshift(lead);
+  }
+
+  saveLocally();
+  renderLeads();
+  closeModal('leadModal');
+  showToast(editingId ? '✓ Lead atualizado!' : '✓ Lead criado!', 'success');
+  syncToSheets(lead, editingId ? 'update' : 'create');
+}
+
+function deleteLead() {
+  if (!editingId) return;
+  if (!confirm('Excluir este lead? Esta ação não pode ser desfeita.')) return;
+  const lead = leads.find(l => l.id == editingId);
+  leads = leads.filter(l => l.id != editingId);
+  saveLocally();
+  renderLeads();
+  closeModal('leadModal');
+  showToast('Lead excluído', 'info');
+  if (lead) syncToSheets(lead, 'delete');
+}
+
+function saveLocally() {
+  localStorage.setItem('solarLeads', JSON.stringify(leads));
+}
+
+// =====================================================
+// GOOGLE SHEETS SYNC
+// =====================================================
+function saveConfig() {
+  const url = document.getElementById('scriptUrl').value.trim();
+  if (!url) { showToast('Insira a URL do script', 'error'); return; }
+  scriptUrl = url;
+  localStorage.setItem('solarScriptUrl', url);
+  document.getElementById('configBanner').style.borderColor = 'rgba(34,197,94,0.3)';
+  showToast('✓ URL salva! Sincronizando...', 'success');
+  syncFromSheets();
+}
+
+async function syncToSheets(lead, action) {
+  if (!scriptUrl) return;
+  setSyncing(true);
+  try {
+    await fetch(scriptUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, lead })
+    });
+    setSyncing(false);
+    document.getElementById('syncText').textContent = 'Sincronizado';
+  } catch(err) {
+    setSyncing(false);
+    document.getElementById('syncText').textContent = 'Erro sync';
+  }
+}
+
+async function syncFromSheets() {
+  if (!scriptUrl) return;
+  setSyncing(true);
+  try {
+    const res = await fetch(scriptUrl + '?action=getAll');
+    const data = await res.json();
+    if (data && data.leads && Array.isArray(data.leads)) {
+      // Merge: sheets data takes priority
+      const sheetsLeads = data.leads;
+      // Map by id
+      const localById = {};
+      leads.forEach(l => localById[l.id] = l);
+      sheetsLeads.forEach(l => localById[l.id] = l);
+      leads = Object.values(localById).sort((a,b) => b.id - a.id);
+      saveLocally();
+      renderLeads();
+      showToast(`✓ ${sheetsLeads.length} leads carregados do Sheets`, 'success');
+    }
+    setSyncing(false);
+    document.getElementById('syncText').textContent = 'Google Sheets ✓';
+  } catch(err) {
+    setSyncing(false);
+    document.getElementById('syncText').textContent = 'Sheets offline';
+  }
+}
+
+function setSyncing(on) {
+  const dot = document.getElementById('syncDot');
+  if(on) {
+    dot.classList.add('syncing');
+    document.getElementById('syncText').textContent = 'Sincronizando...';
+  } else {
+    dot.classList.remove('syncing');
+  }
+}
+
+// =====================================================
+// ABORDAGEM MODAL
+// =====================================================
+function openAbordagemModal() {
+  document.getElementById('abordagemModal').classList.add('open');
+}
+
+// =====================================================
+// TOAST
+// =====================================================
+function showToast(msg, type='info') {
+  const t = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  t.className = `toast ${type}`;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// Close modal on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if(e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape') {
+    document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
+  }
+});
+
+// INIT
+init();
+</script>
+</body>
+</html>
